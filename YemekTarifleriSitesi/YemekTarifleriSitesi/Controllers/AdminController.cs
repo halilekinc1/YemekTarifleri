@@ -7,13 +7,13 @@ namespace YemekTarifleriSitesi.Controllers
 {
     public class AdminController : Controller
     {
-        private const string AdminUsername = "admin";
-        private const string AdminPassword = "123";
+        private readonly IConfiguration _configuration;
         private readonly ApplicationDbContext _context;
 
-        public AdminController(ApplicationDbContext context)
+        public AdminController(ApplicationDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _configuration = configuration;
         }
 
         public IActionResult Login()
@@ -24,7 +24,14 @@ namespace YemekTarifleriSitesi.Controllers
         [HttpPost]
         public IActionResult Login(string username, string password)
         {
-            if (username == AdminUsername && password == AdminPassword)
+            var adminUsername = _configuration["Admin:Username"];
+            var adminPassword = _configuration["Admin:Password"];
+
+            // Login is refused when credentials are not configured.
+            if (!string.IsNullOrEmpty(adminUsername)
+                && !string.IsNullOrEmpty(adminPassword)
+                && FixedTimeEquals(username, adminUsername)
+                && FixedTimeEquals(password, adminPassword))
             {
                 HttpContext.Session.SetString("IsAdminLoggedIn", "true");
                 return RedirectToAction("Index");
@@ -32,6 +39,13 @@ namespace YemekTarifleriSitesi.Controllers
 
             ViewBag.Error = "Geçersiz kullanıcı adı veya şifre.";
             return View();
+        }
+
+        private static bool FixedTimeEquals(string? provided, string expected)
+        {
+            var a = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(provided ?? string.Empty));
+            var b = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(expected));
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(a, b);
         }
 
         public IActionResult Index()
